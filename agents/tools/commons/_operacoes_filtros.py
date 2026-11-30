@@ -23,6 +23,7 @@ from typing import Any
 import pandas as pd
 
 from agents.tools.commons._apoio_colunas import (
+    converter_para_numero,
     filtrar_por_valor,
     sugerir_valores,
     validar_coluna,
@@ -274,8 +275,9 @@ def executar_agrupar_e_somar(  # operacao: filtra por um valor e soma outra colu
             "sucesso": True,
         }
 
-    colunas_numericas = df.iloc[:0].select_dtypes(include=["number"]).columns
-    if coluna_soma not in colunas_numericas:
+    # a coluna pode vir como texto no formato brasileiro ("1.037.573"), então converte antes de somar
+    valores_soma = converter_para_numero(df_filtrado[coluna_soma])
+    if valores_soma is None:
         logger.error(f"Coluna '{coluna_soma}' não é numérica")
         return {
             "erro": f"Coluna '{coluna_soma}' não é numérica",
@@ -283,7 +285,7 @@ def executar_agrupar_e_somar(  # operacao: filtra por um valor e soma outra colu
             "sucesso": False,
         }
 
-    soma_total = df_filtrado[coluna_soma].sum()
+    soma_total = valores_soma.sum()
     logger.info(f"Soma de '{coluna_soma}': {soma_total:,.0f}")
 
     if logger.isEnabledFor(logging.DEBUG):

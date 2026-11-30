@@ -21,11 +21,12 @@ import pandas as pd
 
 logger = logging.getLogger(__name__)
 
-# regex que casa qualquer caractere que NÃO seja letra minúscula ou número. Limpa nomes como "Qtd. Transações" para "qtdtransacoes"
+# regex que casa qualquer caractere que NÃO seja letra minúscula ou número.
+# Usado para limpar nomes de coluna encontrados: "Qtd. Transações" -> "qtdtransacoes"
 _PADRAO_NAO_ALFANUMERICO = re.compile(r"[^a-z0-9]")
-LIMITE_SUGESTOES_DE_VALORES = (
-    20  # qtd de valores parecidos devolver quando o filtro não acha nada
-)
+
+# qtd de valores parecidos devolver quando o filtro não acha nada
+LIMITE_SUGESTOES_DE_VALORES = 20
 
 
 @lru_cache(maxsize=8192)
@@ -56,7 +57,8 @@ def normalizar_texto(texto: str) -> str:
 
 def simplificar_nome_de_coluna(nome) -> str:
     """
-    Deixa só letras minúsculas e números, sem acento, espaço ou pontuação. Serve para comparar nomes de coluna que se parecem.
+    Deixa só letras minúsculas e números, sem acento, espaço ou pontuação.
+    Serve para comparar nomes de coluna que se parecem.
 
     Exemplos:
         "Qtd. Transações"  -> "qtdtransacoes"
@@ -182,6 +184,38 @@ def filtrar_por_valor(
     """
     linha_casou, valores_que_casaram = mascara_por_valor(df, coluna, valor)
     return df[linha_casou], valores_que_casaram
+
+
+def converter_para_numero(serie: pd.Series) -> pd.Series | None:
+    """
+    Converte para número uma coluna que veio como texto no formato brasileiro.
+    Exemplos: "1.037.573" -> 1037573 | "R$ 7.353.938,75" -> 7353938.75
+
+    Se a coluna já é numérica, devolve como está.
+    Se algum valor preenchido não virar número, devolve None (a coluna não é numérica de verdade).
+    """
+    if pd.api.types.is_numeric_dtype(serie):
+        return serie
+
+    texto = serie.astype("string").str.replace(r"R\$|\s", "", regex=True)
+
+    tem_virgula = texto.str.contains(",", regex=False, na=False).any()
+    if tem_virgula:
+        # vírgula é o decimal: o ponto só separa milhar
+        texto = texto.str.replace(".", "", regex=False).str.replace(
+            ",", ".", regex=False
+        )
+    else:
+        # sem vírgula, o ponto só é tratado como milhar no padrão "1.037.573"
+        e_milhar = texto.str.fullmatch(r"-?\d{1,3}(\.\d{3})+", na=False)
+        texto = texto.mask(e_milhar, texto.str.replace(".", "", regex=False))
+
+    numeros = pd.to_numeric(texto, errors="coerce")
+
+    preenchidos = texto.notna() & (texto != "")
+    if numeros[preenchidos].isna().any():
+        return None
+    return numeros
 
 
 def sugerir_valores(
