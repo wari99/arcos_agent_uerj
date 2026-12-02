@@ -153,10 +153,12 @@ Preencher com suas variáveis de ambiente que conectam o agente a sua LLM de pre
 
 | Variável | Uso |
 |---|---|
+| `ROOT_AGENT_PROVIDER` | defaults em `auto` para contemplar as opções de suporte atuais `gemini`, `openai` e `ollama` |
 | `ROOT_AGENT_MODEL` | Nome do modelo. Se o nome contiver `gemini`, aponta para Gemini; senão, aponta para Ollama |
 | `GEMINI_API_KEY` | Chave da Gemini API. Se ficar vazia, usa Vertex AI atrelado a um projeto e região |
 | `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION` | Só para Vertex AI, se usar API_KEY do Gemini, não preencha e/ou comente essa linha |
 | `OLLAMA_BASE_URL` | Somente para Ollama (padrão `http://localhost:11434`). Se utilizar Gemini, desconsidere e/ou comente a linha |
+| `OPENAI_API_KEY` | Chave da API OpenAI. |
 | `URL_*` | Endpoints da API de Dados Abertos do RJ. **Não modificar!!!**  |
 
 ### IV. Criar o ambiente e instalar as dependências
