@@ -109,6 +109,20 @@ if "session_active" not in st.session_state:
 
 st.title(config["streamlit"]["page_title"])
 
+
+def mostrar_progresso(progresso):
+    if not progresso:
+        return
+    with st.expander("Etapas do processamento", expanded=False):
+        for etapa in progresso:
+            icone = {"rodando": "⏳", "ok": "☑️", "erro": "⚠️"}[etapa["estado"]]
+            duracao = etapa.get("duracao")
+            texto = f"{'  ' * etapa['nivel']}{icone} {etapa['texto']}"
+            if duracao is not None:
+                texto += f" · {duracao:.1f}s"
+            st.text(texto)
+
+
 # Exibir mensagens do histórico
 for msg in st.session_state.messages:
     if msg["role"] == "user":
@@ -122,6 +136,7 @@ for msg in st.session_state.messages:
             f"<div class='chat-message agent-msg'><b>{config['messages']['arcos']}:</b><br>{msg['content']}</div>",
             unsafe_allow_html=True,
         )
+        mostrar_progresso(msg.get("progresso"))
         # Mostrar gráfico dentro da coluna de mensagem
         if msg.get("grafico") and os.path.exists(msg["grafico"]):
             st.image(msg["grafico"], use_container_width=True)
@@ -131,6 +146,7 @@ for msg in st.session_state.messages:
             f"<div class='chat-message error-msg'><b>{config['messages']['error_label']}:</b><br>{msg['content']}</div>",
             unsafe_allow_html=True,
         )
+        mostrar_progresso(msg.get("progresso"))
 
 # Mostrar status da sessão
 if not st.session_state.session_active:
@@ -238,11 +254,21 @@ if st.session_state.pending_user_input:
     st.session_state.pending_user_input = None
 
     timestamp = datetime.now().strftime("%H:%M:%S")
+    etapas_execucao = []
 
     with st.status(config["messages"]["processing"], expanded=True) as status:
         etapas = st.empty()
 
         def _atualizar_progresso(linhas, atividade, segundos):
+            etapas_execucao[:] = [
+                {
+                    "texto": linha["texto"],
+                    "nivel": linha["nivel"],
+                    "estado": linha["estado"],
+                    "duracao": linha["duracao"],
+                }
+                for linha in linhas
+            ]
             status.update(label=f"{atividade}… ({segundos:.0f}s)")
             icones = {"rodando": "⏳", "ok": "☑️", "erro": "⚠️"}
             etapas.markdown(
@@ -285,6 +311,7 @@ if st.session_state.pending_user_input:
                     "content": resposta,
                     "timestamp": timestamp,
                     "grafico": grafico_path,
+                    "progresso": etapas_execucao,
                 }
             )
 
@@ -295,7 +322,12 @@ if st.session_state.pending_user_input:
         except Exception as e:
             status.update(state="error")
             st.session_state.messages.append(
-                {"role": "error", "content": str(e), "timestamp": timestamp}
+                {
+                    "role": "error",
+                    "content": str(e),
+                    "timestamp": timestamp,
+                    "progresso": etapas_execucao,
+                }
             )
 
     st.rerun()
